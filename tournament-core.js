@@ -17,11 +17,26 @@ function itm(e){
  if(e.itmPercent!=null){const percent=Number(e.itmPercent);if(!Number.isFinite(percent)||percent<=0||percent>100)throw Error('ITM 比例須大於 0 且不超過 100%');return {entries,percent,count:Math.ceil(entries*percent/100)}}
  return {entries,percent:null,count:Math.floor(n(e.itmCount))};
 }
+function parsePayoutAmounts(value){
+ const amounts=String(value||'').trim().split(/[,，、\s]+/).map(Number);
+ if(amounts.some(prize=>!Number.isSafeInteger(prize)||prize<=0||prize%100))throw Error('各名次獎金須為正整百金額');
+ if(amounts.some((prize,i)=>i>0&&prize>amounts[i-1]))throw Error('各名次獎金須由高至低');
+ return amounts;
+}
 function schedule(e,amount){
  if(e.payoutSnapshot?.lockedAt)return JSON.parse(JSON.stringify(e.payoutSnapshot.plan));
  const count=itm(e).count;if(count===0&&e.itmPercent!=null)return {rows:[],total:0,remainder:n(amount)};if(count<1||count>500)throw Error('ITM 人數須為 1–500 人');
  const custom=String(e.payoutPercentages||'').trim();
  const champion=n(e.guaranteedChampion),available=Math.ceil(Math.max(n(amount),n(e.guaranteedPool))/100)*100;
+ if(String(e.payoutAmounts||'').trim()){
+  const amounts=parsePayoutAmounts(e.payoutAmounts);
+  if(amounts.length!==count)throw Error('自訂獎金須填寫 '+count+' 個名次');
+  if(amounts[0]<champion)throw Error('第 1 名獎金須達到保證冠軍金額');
+  const total=amounts.reduce((sum,prize)=>sum+prize,0);
+  if(total!==available)throw Error('自訂獎金合計須等於實發獎池 '+available.toLocaleString('en-US')+' 元');
+  const rows=amounts.map((prize,i)=>({rank:i+1,percent:prize/total*100,prize}));
+  return {rows,total,remainder:0};
+ }
  if(champion>available)throw Error('保證冠軍不可超過總獎池');
  const remainingCount=champion?count-1:count;
  const weights=custom?custom.split(/[,，\s]+/).map(Number):Array.from({length:remainingCount},(_,i)=>1/Math.pow(i+(champion?2:1),1.15));
@@ -50,7 +65,7 @@ function pricing(p,e){
  const manual=n(p.manualDiscount)+earlyDiscount+lateDiscount+ladiesDiscount,original=buy*bt+re*rt,grossAdmin=buy*ba+re*ra;
  return {groups,original,paid:Math.max(0,original-manual),pool:buy*Math.max(0,bt-ba)+re*Math.max(0,rt-ra),grossAdmin,netAdmin:Math.max(0,grossAdmin-manual),manual,auto:0,totalDiscount:manual,earlyDiscount,lateDiscount,ladiesDiscount,birdDiscount:earlyDiscount+lateDiscount,rebuyDiscount:0,overbuyDiscount:0,accountingRebuyDiscount:0,accountingGroupDiscount:0};
 }
-const api={version:9,mode,pool,schedule,pricing,itm,adminRemainder,completeGuarantee,funding};
+const api={version:10,mode,pool,schedule,parsePayoutAmounts,pricing,itm,adminRemainder,completeGuarantee,funding};
  const old=root.EPCTournament;let active=Number(old?.version)>api.version?old:api;
  Object.defineProperty(root,'EPCTournament',{configurable:true,enumerable:true,get(){return active},set(value){if(Number(value?.version)>=Number(active.version))active=value}});
 })(globalThis);
