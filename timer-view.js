@@ -1,9 +1,11 @@
-import {tournamentPayoutDisplay} from './tournament-display.js?v=20261116-payout9';
+import './tournament-core.js?v=20261129-payout10';
+import {tournamentPayoutDisplay} from './tournament-display.js?v=20261129-rank-tv1';
 import {applyAppearance} from './timer-appearance-view.js?v=20261023-tablet-rgb41';
 import {countdownSound} from './timer-sound.js?v=20261108-start-cue1';
 import {remaining,timeText,eventTotals,newTimer,timerAt,tournamentRemaining,durationText} from './timer-core.js?v=20261116-payout9';
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),demo=params.has('demo'),id=params.get('eventId');
 let event,timer,service;
+let rankedEventId,payoutRotationStarted=0;
 const sound=countdownSound();
 const num=n=>Number(n||0).toLocaleString('en-US');
 function text(el,value){const next=String(value);if(el.textContent!==next)el.textContent=next}
@@ -23,7 +25,11 @@ function render(){
  sound.observe(state,seconds,event.eventId||id);
  text($('screenDate'),new Date().toLocaleString('sv-SE',{timeZone:'Asia/Taipei'}).slice(0,16));
  text($('screenEvent'),event.name||'EPC 限時錦標賽');text($('screenLevel'),'LEVEL '+level+' / '+levels.filter(l=>!l.break).length);
- text($('tournamentCountdown'),durationText(tournamentRemaining(state,now)));
+ const ranked=globalThis.EPCTournament.mode(event)==='tournament';
+ const eventKey=ranked?(event.eventId||id||event.name):null;
+ if(rankedEventId!==eventKey){rankedEventId=eventKey;payoutRotationStarted=now}
+ flag($('broadcastScreen'),'rankedTournament',ranked);
+ text($(ranked?'rankedCountdown':'tournamentCountdown'),durationText(tournamentRemaining(state,now)));
  const finished=state.index===levels.length-1&&seconds===0;
  const paused=!state.running&&!finished&&seconds<Number(l.min||0)*60;
  flag($('progressRing'),'isPaused',paused);
@@ -46,11 +52,23 @@ function render(){
    text(el.querySelector('text'),displayRank);
   }
  }
- text($('extraContent'),'$'+num(totals.pool));if(globalThis.EPCTournament.mode(event)==='tournament'){
-  try{const display=tournamentPayoutDisplay(event,totals.payoutBase??totals.pool);text($('extraContent'),'$'+num(display.total));payout(display.text);
-  }catch(err){payout(err.message)}
+ text($('extraContent'),'$'+num(totals.pool));if(ranked){
+  try{
+   const display=tournamentPayoutDisplay(event,totals.payoutBase??totals.pool,now-payoutRotationStarted);
+   text($('extraContent'),'$'+num(display.total||totals.pool));
+   text($('rankStatus'),display.status);
+   text($('rankPage'),display.pageLabel);
+   payout(display.text);
+  }catch(err){text($('rankStatus'),'獎金表待確認');text($('rankPage'),'');payout(err.message)}
  }else payout('依實際剩餘籌碼比例分配');
- const ann=$('announcementDisplay');if(ann.textContent!==(state.announcement||'')){ann.textContent=state.announcement||'';let size=40;ann.style.fontSize=size+'px';while(size>18&&ann.scrollHeight>$('announcementBody').clientHeight-50){size-=2;ann.style.fontSize=size+'px'}}
+ const ann=$('announcementDisplay');
+ if(ann.textContent!==(state.announcement||'')||ann.dataset.ranked!==String(ranked)){
+  ann.dataset.ranked=String(ranked);
+  ann.textContent=state.announcement||'';
+  let size=ranked?54:40;
+  ann.style.fontSize=size+'px';
+  while(size>18&&ann.scrollHeight>$('announcementBody').clientHeight-(ranked?36:50)){size-=2;ann.style.fontSize=size+'px'}
+ }
  const lit=Math.ceil(Math.min(1,seconds/(l.min*60))*72);[...$('ringTicks').children].forEach((t,i)=>flag(t,'lit',i<lit));
  let until=seconds;for(let i=state.index+1;i<levels.length&&!levels[i].break;i++)until+=levels[i].min*60;
  const hasBreak=levels.slice(state.index).some(l=>l.break),value=l.break?seconds:until;

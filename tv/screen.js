@@ -2,7 +2,7 @@ import {mountLuckyDrawFrame} from '../lucky-draw-frame.js?v=20261115-draw12';
 import {installEventPicker} from './event-picker.js?v=20261115-draw11';
 import {pairingMarkup} from '../display-pairing.js?v=20261024-brand46';
 import {effectiveDisplay} from '../display-assignment.js?v=20261115-draw11';
-import {mountTimerFrame} from './timer-frame.js?v=20261028-rank-small9';
+import {mountTimerFrame} from './timer-frame.js?v=20261129-rank-tv1';
 import {displayCloud} from '../display-cloud.js?v=20261115-draw11';
 const host=document.getElementById('screen'),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=n=>'$'+Number(n||0).toLocaleString();
 let id=localStorage.getItem('epcTvDeviceId');if(!id){id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('epcTvDeviceId',id)}
