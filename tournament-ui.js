@@ -1,4 +1,24 @@
 /* Tournament fields use the existing event persistence and Firestore patch flow. */
+function epcItmFields_(prefix){
+ const fixed=$(prefix+'ItmMode').value==='count';
+ $(prefix+'ItmPercent').hidden=fixed;
+ $(prefix+'ItmCount').hidden=!fixed;
+ $(prefix+'ItmHint').textContent=fixed?'按指定人數分配名次獎金。':'總買入組數（含重買）× ITM %，無條件進位。';
+}
+function epcLoadItmFields_(prefix,event){
+ $(prefix+'ItmMode').value=event.itmPercent==null&&Number(event.itmCount)>0?'count':'percent';
+ $(prefix+'ItmPercent').value=event.itmPercent??15;
+ $(prefix+'ItmCount').value=Number(event.itmCount)>0?event.itmCount:3;
+ epcItmFields_(prefix);
+}
+function epcItmSettings_(prefix){
+ const fixed=$(prefix+'ItmMode').value==='count';
+ const count=Number($(prefix+'ItmCount').value);
+ if(fixed&&(!Number.isInteger(count)||count<1||count>500))throw Error('錢圈人數須為 1–500 的整數');
+ const settings={itmCount:fixed?count:0,itmPercent:fixed?null:Number($(prefix+'ItmPercent').value)};
+ EPCTournament.itm(settings);
+ return settings;
+}
 function epcTournamentFields_(){
  const m=$('eTournamentMode')?.value||'normal',tour=m==='tournament';
  $('guaranteedFields').hidden=m==='normal';
@@ -15,11 +35,11 @@ function epcNewModeFields_(){
  $('newGuaranteeFields').hidden=mode==='normal';
  document.querySelectorAll('.newTournamentFields').forEach(el=>el.hidden=!tour);
  document.querySelectorAll('.newTimedFields').forEach(el=>el.hidden=tour);
- $('newModeHint').textContent=tour?'買入、重買分別設定進獎池＋行政費；不抽 JP。ITM 依總買入組數無條件進位。':mode==='guaranteed'?'依實際剩餘籌碼分配；不足保底時自動計算店家補足金額。':'沿用一般限時錦標賽的買入、重買折扣與 JP 規則。';
+ $('newModeHint').textContent=tour?'買入、重買分別設定進獎池＋行政費；不抽 JP。ITM 可依百分比或固定錢圈人數。':mode==='guaranteed'?'依實際剩餘籌碼分配；不足保底時自動計算店家補足金額。':'沿用一般限時錦標賽的買入、重買折扣與 JP 規則。';
  const name=$('newEventName');if(!name.value||name.value===name.dataset.defaultName){const e=blankEvent();e.tournamentMode=mode;const value=mode==='tournament'?'EPC 一般賽事':mode==='guaranteed'?'EPC 保底限時':eventDisplayName_(e);name.value=value;name.dataset.defaultName=value;}
 }
 function epcResetNewMode_(){
- $('newGuaranteedChampion').value='';$('newTimedPool').value=3000;$('newTimedAdmin').value=400;$('newTournamentMode').value='normal';$('newGuaranteedPool').value=18000;$('newItmPercent').value=15;
+ $('newGuaranteedChampion').value='';$('newTimedPool').value=3000;$('newTimedAdmin').value=400;$('newTournamentMode').value='normal';$('newGuaranteedPool').value=18000;epcLoadItmFields_('new',{});
  for(const [id,value] of [['newTourBuyPool',1000],['newTourBuyFee',200],['newTourRePool',1000],['newTourReFee',200]])$(id).value=value;
  epcNewModeFields_();
 }
@@ -29,11 +49,11 @@ function epcNewModeSettings_(){
  const result={tournamentMode:mode,guaranteedPool:mode==='normal'?0:guaranteedPool};
  if(mode==='tournament'){
   result.guaranteedChampion=Math.max(0,Number($('newGuaranteedChampion').value)||0);
-  result.itmPercent=Number($('newItmPercent').value);EPCTournament.itm(result);
+  Object.assign(result,epcItmSettings_('new'));
   const nums=['newTourBuyPool','newTourBuyFee','newTourRePool','newTourReFee'].map(id=>Number($(id).value));
   if(nums.some(x=>!Number.isFinite(x)||x<0))throw Error('買入與重買金額須為非負數');
   const [bp,bf,rp,rf]=nums;
-  Object.assign(result,{pricingMode:'custom',poolUnit:bp,admin:bf,buyinTotal:bp+bf,buyinAdmin:bf,rebuyTotal:rp+rf,rebuyAdmin:rf,jp:0,itmCount:0,payoutPercentages:'',level:bp+bf,name:'EPC 一般賽事'});
+  Object.assign(result,{pricingMode:'custom',poolUnit:bp,admin:bf,buyinTotal:bp+bf,buyinAdmin:bf,rebuyTotal:rp+rf,rebuyAdmin:rf,jp:0,payoutPercentages:'',level:bp+bf,name:'EPC 一般賽事'});
  }else{const pool=Number($('newTimedPool').value),fee=Number($('newTimedAdmin').value);if(!Number.isFinite(pool)||!Number.isFinite(fee)||pool<0||fee<0)throw Error('進獎池與行政費須為非負數');Object.assign(result,{poolUnit:pool,admin:fee,level:pool+fee,buyinTotal:pool+fee,buyinAdmin:fee,rebuyTotal:pool+fee,rebuyAdmin:fee});if(mode==='guaranteed')result.name='EPC 保底限時';}
  return result;
 }
@@ -48,7 +68,7 @@ function epcRankValidation_(e){
    const expected=plan.rows.find(r=>r.rank===rank)?.prize||0;
    if(Number(p.prize||0)!==expected)throw Error('名次或獎池已變更，請重新計算名次獎金');
   }
-  if(plan.rows.length>e.players.length)throw Error('依組數計算的 ITM 超過參賽人數，請調整 ITM %');
+  if(plan.rows.length>e.players.length)throw Error('錢圈超過參賽人數，請調整 ITM 設定');
   if(plan.rows.some(r=>!seen.has(r.rank)))throw Error('請填妥全部 ITM 名次並計算獎金');
   return {ok:true,total,target:plan.total,diff:0,message:'全部獎金已分配，各名次合計 '+money(plan.total)};
  }catch(err){return {ok:false,total,target:0,diff:0,message:err.message}}
