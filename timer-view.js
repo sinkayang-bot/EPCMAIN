@@ -65,7 +65,7 @@ function render(){
  if(ann.textContent!==(state.announcement||'')||ann.dataset.ranked!==String(ranked)){
   ann.dataset.ranked=String(ranked);
   ann.textContent=state.announcement||'';
-  let size=ranked?54:40;
+  let size=ranked?46:40;
   ann.style.fontSize=size+'px';
   while(size>18&&ann.scrollHeight>$('announcementBody').clientHeight-(ranked?36:50)){size-=2;ann.style.fontSize=size+'px'}
  }
