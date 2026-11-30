@@ -39,6 +39,8 @@ function render(){
  for(const [p,row] of [['cur',l],['next',next]])for(const [suffix,key] of [['SB','sb'],['BB','bb'],['Ante','ante']])text($(p+suffix),!row?'—':row.break?(p==='next'&&suffix==='SB'?'休息':'—'):num(row[key]));
  text($('sPlayers'),num(totals.players));
  text($('sGroups'),num(totals.groups));
+ if($('chipsInPlay'))text($('chipsInPlay'),num(totals.chips));
+ if($('avgStack'))text($('avgStack'),totals.average===null?'—':num(totals.average));
  const hand=state.featuredHand||{};
  $('featuredHand').hidden=hand.enabled!==true;
  if(hand.enabled===true){
