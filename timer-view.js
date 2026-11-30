@@ -37,7 +37,8 @@ function render(){
  $('pauseIndicator').hidden=!paused;
  text($('levelTitle'),l.break?'BREAK':'LEVEL '+level);text($('clock'),finished?'Finish':timeText(seconds));const digits=String($('clock').textContent.length);if($('clock').dataset.digits!==digits)$('clock').dataset.digits=digits;flag($('progressRing'),'isBreak',!!l.break);flag($('progressRing'),'isFinished',finished);
  for(const [p,row] of [['cur',l],['next',next]])for(const [suffix,key] of [['SB','sb'],['BB','bb'],['Ante','ante']])text($(p+suffix),!row?'—':row.break?(p==='next'&&suffix==='SB'?'休息':'—'):num(row[key]));
- for(const [field,key] of [['sPlayers','players'],['sRebuys','rebuyGroups'],['sGroups','groups'],['chipsInPlay','chips'],['avgStack','average']])text($(field),totals[key]===null?'—':num(totals[key]));
+ text($('sPlayers'),num(totals.players));
+ text($('sGroups'),num(totals.groups));
  const hand=state.featuredHand||{};
  $('featuredHand').hidden=hand.enabled!==true;
  if(hand.enabled===true){
