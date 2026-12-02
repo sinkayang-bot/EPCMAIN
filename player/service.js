@@ -1,4 +1,4 @@
-import {playerConfig} from './config.js?v=5';
+import {playerConfig} from './config.js?v=connected1';
 export async function connect(onAuth,onLive,onError,onActivities=()=>{}){
  if(playerConfig.enabled&&playerConfig.mode==='spark')return (await import('../player-free/service.js?v=player-history1')).connectSpark(playerConfig.firebase,onAuth,onLive,onError,onActivities);
  if(!playerConfig.enabled)throw Error('玩家資料服務尚未啟用；目前可先查看功能示範。');

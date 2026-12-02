@@ -1,6 +1,6 @@
 import {parseBinding} from '../player-free/binding.js?v=6';
 import {createScanner} from './scanner.js?v=6';
-import {playerConfig} from '../player/config.js?v=5';
+import {playerConfig} from '../player/config.js?v=connected1';
 const $=id=>document.getElementById(id);let service=null,busy=false,activitySettings={};
 function message(s){$('status').textContent=s}
 if(!playerConfig.enabled){$('login').disabled=true;message('管理介面已備妥；這個瀏覽器尚未儲存免費試行設定，請先點上方「免費試行設定」。')}
@@ -28,6 +28,9 @@ function resetAccounts(){
  accountRequestVersion++;
  accountRows=[];
  $('accountSearch').value='';
+ $('playerLink').value='';
+ $('playerLinkLabel').hidden=true;
+ $('playerLinkStatus').textContent='';
  $('pendingAccounts').replaceChildren();
  $('playerAccounts').replaceChildren();
  $('accountListStatus').textContent='';
@@ -89,3 +92,20 @@ async function refreshAccounts(){
 }
 $('reloadAccounts').onclick=refreshAccounts;
 $('accountSearch').oninput=renderAccounts;
+
+$('copyPlayerLink').onclick=async()=>{
+ const status=$('playerLinkStatus');
+ if(!playerConfig.firebase){status.textContent='請先設定獨立玩家專案。';return;}
+ const url=new URL('../player/?trial=1',location.href);
+ url.hash=new URLSearchParams({connect:JSON.stringify(playerConfig.firebase)}).toString();
+ const input=$('playerLink');
+ $('playerLinkLabel').hidden=false;
+ input.value=url.href;
+ try{
+  await navigator.clipboard.writeText(url.href);
+  status.textContent='已複製。玩家可直接在自己的手機開啟。';
+ }catch{
+  input.select();
+  status.textContent='請複製上方連結。';
+ }
+};
