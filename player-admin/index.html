@@ -1,4 +1,14 @@
-<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EPC 玩家服務管理</title><link rel="stylesheet" href="../player/style.css?v=5"><link rel="icon" href="../assets/epc-icon-32.png?v=56"></head><body><header class="top"><img src="../assets/epc-brand.png?v=56" alt="EPC LOGO"><div><strong>PLAYER ADMIN</strong><span>會員綁定與福利管理</span></div></header><main><div class="eyebrow">EPC BACK OFFICE</div><h1>玩家服務管理</h1><p><a href="../player-free/setup.html">免費試行設定</a> · <a href="../player-free/publisher.html?trial=1">免費版同步頁</a></p><p id="status" class="notice" role="status">正式會員服務尚未部署，以下為待啟用的管理介面。</p><button id="login" class="full-button">Google 管理員登入</button><button id="logout" class="text-button" hidden>登出</button><fieldset id="controls" disabled style="border:0;padding:0;margin-top:24px"><section class="card" aria-labelledby="accountManagementTitle" style="margin-bottom:17px">
+<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EPC 玩家服務管理</title><link rel="stylesheet" href="../player/style.css?v=5"><link rel="icon" href="../assets/epc-icon-32.png?v=56"><script>
+if(window.self!==window.top&&new URLSearchParams(location.search).get('embedded')==='1'){
+ document.documentElement.classList.add('embedded');
+}
+</script>
+<style>
+.embedded body{background:transparent}
+.embedded .top,.embedded .eyebrow{display:none}
+.embedded main{max-width:none;min-height:0;padding:12px 4px 24px}
+</style>
+</head><body><header class="top"><img src="../assets/epc-brand.png?v=56" alt="EPC LOGO"><div><strong>PLAYER ADMIN</strong><span>會員綁定與福利管理</span></div></header><main><div class="eyebrow">EPC BACK OFFICE</div><h1>玩家服務管理</h1><p><a href="../player-free/setup.html" target="_blank" rel="noopener">免費試行設定</a> · <a href="../player-free/publisher.html?trial=1" target="_blank" rel="noopener">免費版同步頁</a></p><p id="status" class="notice" role="status">正式會員服務尚未部署，以下為待啟用的管理介面。</p><button id="login" class="full-button">Google 管理員登入</button><button id="logout" class="text-button" hidden>登出</button><fieldset id="controls" disabled style="border:0;padding:0;margin-top:24px"><section class="card" aria-labelledby="accountManagementTitle" style="margin-bottom:17px">
 <h2 id="accountManagementTitle">玩家帳號管理</h2>
 <button id="reloadAccounts" class="text-button" type="button">重新整理名單</button>
 <p id="accountListStatus" class="small" role="status"></p>

@@ -2102,6 +2102,7 @@ html.epc-tablet .page #umbrellaRankBoards table{
 <button data-page="dailysettle">分帳報表</button>
 <button data-page="accounting">EPC帳務</button>
 <button data-page="playerpayments">玩家帳務</button>
+<button data-page="playerservices">玩家服務管理</button>
 <button data-page="activities">活動管理</button>
 <button data-page="displays">顯示設備</button>
 
@@ -2207,6 +2208,33 @@ window.addEventListener('error',function(e){
  </details>
 </section>
 
+<section id="playerservices" class="page">
+ <iframe id="playerServiceFrame" title="玩家服務管理" style="display:block;width:100%;height:72vh;min-height:400px;border:0"></iframe>
+</section>
+<script>
+(()=>{
+ const panel=document.getElementById('playerservices');
+ const frame=document.getElementById('playerServiceFrame');
+ let resizeObserver;
+ function mount(){
+  if(panel.classList.contains('active')&&!frame.hasAttribute('src')){
+   frame.src='player-admin/?trial=1&embedded=1';
+  }
+ }
+ frame.addEventListener('load',()=>{
+  resizeObserver?.disconnect();
+  const content=frame.contentDocument?.querySelector('main');
+  if(!content)return;
+  resizeObserver=new ResizeObserver(()=>{
+   const height=Math.ceil(content.getBoundingClientRect().bottom);
+   if(height>0)frame.style.height=height+'px';
+  });
+  resizeObserver.observe(content);
+ });
+ new MutationObserver(mount).observe(panel,{attributes:true,attributeFilter:['class']});
+ mount();
+})();
+</script>
 <section id="playerpayments" class="page"><h2>玩家帳務</h2><p id="ppConnection" class="small"></p><div class="card"><div class="formgrid" style="grid-template-columns:1fr 1fr"><div><label>搜尋寄存／欠款玩家</label><input id="ppSearch" placeholder="姓名、綽號、會員編號" oninput="PP.renderPage()"></div><div><label>新增寄存／查看玩家</label><input id="ppMember" list="ppMemberList" placeholder="輸入姓名或會員編號"><datalist id="ppMemberList"></datalist></div></div><div class="toolbar"><button onclick="PP.openMember()">開啟玩家帳務／寄存金</button><button onclick="showPage('accounting')">前往 EPC帳務登入</button></div></div><div id="ppPageBody"></div></section>
 <section id="members" class="page"><div id="memberProfilePanel" class="card" hidden></div>
  <h2>會員管理</h2>
