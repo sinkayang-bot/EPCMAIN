@@ -4,11 +4,11 @@
  const safeId=x=>String(x||'')&&!['__proto__','prototype','constructor'].includes(String(x));
  function amount(value){const n=Number(value);if(!money(n)||n===0)throw Error('金額須為大於 0 的整數');return n;}
  function empty(memberId){return {kind:'playerPaymentsV1',memberId:String(memberId),revision:0,wallet:0,accounts:{},profits:{},items:[]};}
- function due(account){return Math.max(0,Number(account?.charge||0)-Number(account?.paid||0));}
+ function due(account){return Math.max(0,Number(account?.charge||0)-Number(account?.paid||0)-Number(account?.writtenOff||0));}
  function totalDue(s){return Object.values(s.accounts||{}).reduce((n,a)=>n+due(a),0);}
  function verify(s){
   if(!money(s.wallet))throw Error('寄存金不足，可能已被其他場次使用');
-  for(const a of Object.values(s.accounts||{}))if(!money(a.paid)||!money(a.charge))throw Error('付款餘額異常，無法套用');
+  for(const a of Object.values(s.accounts||{}))if(!money(a.paid)||!money(a.charge)||!money(a.writtenOff??0))throw Error('付款餘額異常，無法套用');
   for(const p of Object.values(s.profits||{}))if(!money(p.used)||!money(p.cash)||p.used+p.cash>p.limit)throw Error('此筆盈餘已使用，請先撤銷後續抵扣');
  }
  function apply(original,command,eventInfo,now=Date.now()){
@@ -51,7 +51,7 @@
    }
    if(cmd.disposition==='wallet')s.wallet+=a.paid;
    a.cancelled=true;a.cancelledAt=now;a.cancelDisposition=cmd.disposition;a.cancelledPaid=a.paid;a.cancelledCharge=a.charge;
-   a.paid=0;a.charge=0;
+   a.paid=0;a.charge=0;a.writtenOff=0;
    if(profit)profit.limit=0;
   }else if(cmd.kind==='cash'||cmd.kind==='transfer')pay(amount(cmd.amount));
   else if(cmd.kind==='deposit')s.wallet+=amount(cmd.amount);
@@ -70,6 +70,11 @@
    if(source.profit!==p.limit)throw Error('來源賽事盈餘已變更，請先核對原場結算');
    if(n>p.limit-p.used-p.cash)throw Error('來源盈餘餘額不足，可能已被其他電腦抵扣');
    if(cmd.kind==='profit'){pay(n);p.used+=n;}else p.cash+=n;
+  }else if(cmd.kind==='writeOffEvent'){
+   const a=account(),balance=due(a);
+   if(a.cancelled||!balance||balance!==cmd.expectedDue)throw Error('本場待銷帳金額已變更，請重新確認');
+   a.writtenOff=(a.writtenOff||0)+balance;
+   cmd.amount=balance;
   }else if(cmd.kind==='settleEvent'){
    const a=account(),total=due(a);
    if(!money(Number(cmd.expectedDue))||total===0||total!==Number(cmd.expectedDue))throw Error('本場尚欠金額已變更，請重新確認收款');
@@ -103,6 +108,11 @@
    s.wallet-=old.effects.wallet||0;
    for(const [id,n] of Object.entries(old.effects.paid||{})){if(!s.accounts[id])throw Error('原始場次帳務不存在');s.accounts[id].paid-=n;}
    for(const [id,v] of Object.entries(old.effects.profits||{})){if(!s.profits[id])throw Error('原始盈餘不存在');s.profits[id].used-=v.used;s.profits[id].cash-=v.cash;}
+   if(old.kind==='writeOffEvent'){
+    const a=s.accounts[old.eventId];
+    if(!a||a.cancelled||old.at<=Number(a.cancelledAt||0)||(a.writtenOff||0)<old.amount)throw Error('原始場次銷帳已變更，無法撤銷');
+    a.writtenOff-=old.amount;
+   }
    old.voidedBy=cmd.id;
   }else throw Error('不支援的帳務操作');
   verify(s);

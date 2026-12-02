@@ -16,7 +16,7 @@
  function info(e,p){
   const charge=Number(calcPlayerForEvent(p,e).paid)||0,a=ledger(p.memberId).accounts[String(e.id)];
   const paid=a?Number(a.paid||0):Math.max(0,charge-Math.min(charge,legacyDue(p)));
-  return {charge,paid,due:Math.max(0,charge-paid),excess:Math.max(0,paid-charge),tracked:!!a};
+  return {charge,paid,due:Core.due({charge,paid,writtenOff:a?.writtenOff}),excess:Math.max(0,paid-charge),tracked:!!a};
  }
  function pending(id){
   const rows=new Map(),key=(eventId,memberId)=>JSON.stringify([String(eventId),String(memberId)]);
@@ -54,7 +54,7 @@
   if(busy)return;ensure();const commandKey=JSON.stringify(command),previous=attempts.get(commandKey);
   if(uncertain&&commandKey!==uncertain.key)throw Error('上一筆款項尚未確認，請先按「確認上一筆儲存結果」，避免重複收款');
   busy=true;
-  const cmd=previous||{...command,lastSavedWins:command.kind==='change'&&!!window.EPCMode&&!window.EPCMode.isView(),id:'PP_'+Date.now()+'_'+crypto.randomUUID(),...(command.kind==='settleEvent'?{}:{memberId:String(command.memberId),expectedRevision:ledger(command.memberId).revision})};
+  const cmd=previous||{...command,lastSavedWins:command.kind==='change'&&!!window.EPCMode&&!window.EPCMode.isView(),id:'PP_'+Date.now()+'_'+crypto.randomUUID(),...(['settleEvent','writeOffEvent'].includes(command.kind)?{}:{memberId:String(command.memberId),expectedRevision:ledger(command.memberId).revision})};
   attempts.set(commandKey,cmd);setStatus('儲存中，請稍候…');
   document.querySelectorAll('[data-pp-action]').forEach(x=>x.disabled=true);
   try{
@@ -106,7 +106,7 @@
   el('ppMemberList').innerHTML=actMemberSearchOptions_();
   const walletsHtml='<h3>玩家寄存金</h3>'+(wallets.length?'<div class="tablewrap"><table><thead><tr><th>玩家</th><th>會員編號</th><th>寄存金</th><th>操作</th></tr></thead><tbody>'+wallets.map(([id,s])=>'<tr><td>'+button(esc(name(id)),'',id)+'</td><td>'+esc(number(id))+'</td><td>'+cash(s.wallet)+'</td><td>'+button('帳務明細／寄存','',id)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="small">'+(q?'沒有符合搜尋的寄存玩家':'目前沒有寄存金')+'</p>');
   root.innerHTML='<div class="grid"><div class="card kpi"><div class="l">寄存金合計</div><div class="v">'+cash([...state.values()].reduce((n,x)=>n+x.wallet,0))+'</div></div><div class="card kpi"><div class="l">未結清合計</div><div class="v neg">'+cash(dues.reduce((n,x)=>n+x.due,0))+'</div></div></div>'+walletsHtml+'<h3>依場次查看未結帳玩家</h3>'+
-  groups.map(({e,rows},i)=>'<details class="card" data-pp-event="'+esc(e.id)+'" '+((expanded.has(String(e.id))?expanded.get(String(e.id)):i===0)?'open':'')+'><summary style="cursor:pointer;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b>'+esc(businessDateForEvent(e)||'日期待確認')+'｜'+esc(eventDisplayName_(e))+'</b><span>'+rows.length+' 人未結帳</span><span class="small">點開／收合明細</span><b class="neg">尚欠 '+cash(rows.reduce((n,x)=>n+x.due,0))+'</b><button type="button" data-pp-action data-e="'+esc(e.id)+'" '+(busy?'disabled':'')+' onclick="event.preventDefault();event.stopPropagation();PP.settleEvent(this.dataset.e)">本場一鍵結帳</button></summary><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>玩家</th><th>會員編號</th><th>本場應付</th><th>本場已付</th><th>本場尚欠</th><th>操作</th></tr></thead><tbody>'+rows.map(x=>{
+  groups.map(({e,rows},i)=>'<details class="card" data-pp-event="'+esc(e.id)+'" '+((expanded.has(String(e.id))?expanded.get(String(e.id)):i===0)?'open':'')+'><summary style="cursor:pointer;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b>'+esc(businessDateForEvent(e)||'日期待確認')+'｜'+esc(eventDisplayName_(e))+'</b><span>'+rows.length+' 人未結帳</span><span class="small">點開／收合明細</span><b class="neg">尚欠 '+cash(rows.reduce((n,x)=>n+x.due,0))+'</b><button type="button" data-pp-action data-e="'+esc(e.id)+'" '+(busy?'disabled':'')+' onclick="event.preventDefault();event.stopPropagation();PP.settleEvent(this.dataset.e)">本場一鍵結帳</button><button type="button" data-pp-action data-e="'+esc(e.id)+'" '+(busy?'disabled':'')+' onclick="event.preventDefault();event.stopPropagation();PP.writeOffEvent(this.dataset.e)">本場一鍵銷帳</button></summary><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>玩家</th><th>會員編號</th><th>本場應付</th><th>本場已付</th><th>本場尚欠</th><th>操作</th></tr></thead><tbody>'+rows.map(x=>{
    const id=String(x.p.memberId);
    return '<tr data-pp-member="'+esc(id)+'"><td>'+button(esc(name(id)),e.id,id)+'</td><td>'+esc(number(id))+'</td><td>'+cash(x.charge)+'</td><td>'+cash(x.paid)+'</td><td class="neg">'+cash(x.due)+'</td><td>'+button('本場帳務／補帳',e.id,id)+' '+button('跨場結清','',id,'clearAll')+' '+button('刪除帳務名單','',id,'removeAccount')+(x.p._paymentOnly?'<small>帳務已載入，場次人員資料待同步；欠款仍保留</small>':'')+'</td></tr>';
   }).join('')+'</tbody></table></div></details>').join('')+
@@ -129,7 +129,7 @@
   <div class="toolbar"><button class="primary" data-pp-action onclick="PP.submit()">確認登記</button><button data-pp-action data-m="${esc(memberId)}" onclick="PP.clearAll('',this.dataset.m)">結清剩餘帳款</button></div><div id="ppStatus" class="small"></div>
   <h3>未結帳場次</h3><div class="pp-pending">${rows.map(r=>button(esc(businessDateForEvent(r.e))+'｜'+esc(eventDisplayName_(r.e))+'｜欠 '+cash(r.due),r.e.id,memberId)).join('')||'無未結帳紀錄'}</div>
   <details style="margin-top:14px"><summary>盈餘抵扣／領取餘額</summary>${Object.entries(s.profits||{}).map(([id,x])=>'<p>'+esc(x.date)+'｜'+esc(x.name)+'：盈餘 '+cash(x.limit)+'；已抵扣 '+cash(x.used)+'；已領現金 '+cash(x.cash)+'；剩餘 '+cash(x.limit-x.used-x.cash)+'</p>').join('')||'<p>尚無已確認的盈餘來源</p>'}</details>
-  <details style="margin-top:14px"><summary>付款與異動紀錄（${s.items.length} 筆）</summary><div class="tablewrap"><table><thead><tr><th>時間</th><th>項目</th><th>金額／異動</th><th>備註</th><th>操作</th></tr></thead><tbody>${s.items.slice().reverse().map(x=>`<tr><td>${esc(new Date(x.at).toLocaleString('zh-TW'))}</td><td>${esc(({add:'報名',rebuy:'重買',change:'買入／優惠調整',reconcile:'寄存自動抵扣／欠款登記',walletPay:'寄存抵扣',cash:'現金補帳',transfer:'轉帳收款',deposit:'存入寄存',withdraw:'領回寄存',profit:'盈餘抵扣',profitCash:'盈餘已領現金',creditExcess:'溢付轉寄存',settleAll:'跨場結清',settleEvent:'本場一鍵結帳',archive:'刪除帳務名單',cancelRegistration:'取消本場報名',adminCorrection:'管理員修正',void:'撤銷'})[x.kind]||x.kind)}${x.eventId?'<br>'+esc(s.accounts[x.eventId]?.date||'')+'｜'+esc(s.accounts[x.eventId]?.name||''):''}</td><td>${x.amount?cash(x.amount):''}${['add','rebuy','settleAll','settleEvent'].includes(x.kind)&&x.cashAmount?'<br>現金收款 '+cash(x.cashAmount):''}${x.effects?.wallet?'<br>寄存 '+(x.effects.wallet>0?'+':'')+cash(x.effects.wallet):''}${Object.entries(x.effects?.paid||{}).map(([id,n])=>'<br>付款 '+(n>0?'+':'')+cash(n)).join('')}</td><td>${esc(x.note||'')}${x.voidedBy?'（已撤銷）':''}</td><td><button type="button" data-pp-action data-id="${esc(x.id)}" onclick="PP.correct(this.dataset.id)">修正</button> ${!x.voidedBy&&!['change','reconcile','void','archive','cancelRegistration'].includes(x.kind)&&(!['add','rebuy'].includes(x.kind)||x.cashAmount>0)?`<button data-pp-action data-id="${esc(x.id)}" onclick="PP.undo(this.dataset.id)">撤銷</button>`:'—'}</td></tr>`).join('')}</tbody></table></div></details>`;
+  <details style="margin-top:14px"><summary>付款與異動紀錄（${s.items.length} 筆）</summary><div class="tablewrap"><table><thead><tr><th>時間</th><th>項目</th><th>金額／異動</th><th>備註</th><th>操作</th></tr></thead><tbody>${s.items.slice().reverse().map(x=>`<tr><td>${esc(new Date(x.at).toLocaleString('zh-TW'))}</td><td>${esc(({add:'報名',rebuy:'重買',change:'買入／優惠調整',reconcile:'寄存自動抵扣／欠款登記',walletPay:'寄存抵扣',cash:'現金補帳',transfer:'轉帳收款',deposit:'存入寄存',withdraw:'領回寄存',profit:'盈餘抵扣',profitCash:'盈餘已領現金',creditExcess:'溢付轉寄存',settleAll:'跨場結清',settleEvent:'本場一鍵結帳',writeOffEvent:'本場銷帳',archive:'刪除帳務名單',cancelRegistration:'取消本場報名',adminCorrection:'管理員修正',void:'撤銷'})[x.kind]||x.kind)}${x.eventId?'<br>'+esc(s.accounts[x.eventId]?.date||'')+'｜'+esc(s.accounts[x.eventId]?.name||''):''}</td><td>${x.amount?cash(x.amount):''}${['add','rebuy','settleAll','settleEvent'].includes(x.kind)&&x.cashAmount?'<br>現金收款 '+cash(x.cashAmount):''}${x.effects?.wallet?'<br>寄存 '+(x.effects.wallet>0?'+':'')+cash(x.effects.wallet):''}${Object.entries(x.effects?.paid||{}).map(([id,n])=>'<br>付款 '+(n>0?'+':'')+cash(n)).join('')}</td><td>${esc(x.note||'')}${x.voidedBy?'（已撤銷）':''}</td><td><button type="button" data-pp-action data-id="${esc(x.id)}" onclick="PP.correct(this.dataset.id)">修正</button> ${!x.voidedBy&&!['change','reconcile','void','archive','cancelRegistration'].includes(x.kind)&&(!['add','rebuy'].includes(x.kind)||x.cashAmount>0)?`<button data-pp-action data-id="${esc(x.id)}" onclick="PP.undo(this.dataset.id)">撤銷</button>`:'—'}</td></tr>`).join('')}</tbody></table></div></details>`;
  }
  function methodChanged(){el('ppProfitArea').hidden=!['profit','profitCash'].includes(el('ppMethod').value);}
  async function submit(){
@@ -176,6 +176,25 @@
    if(!await confirmCheckout(businessDateForEvent(e)+'｜'+eventDisplayName_(e)+'\n本場全部 '+payments.length+' 位未結帳玩家\n\n'+lines.join('\n')+'\n\n尚欠合計 '+cash(total)+'\n寄存抵扣 '+cash(wallet)+'｜現金收款 '+cash(total-wallet)+'\n確認已收到上述現金後，再按確定完成本場結帳。'))return;
    await run({kind:'settleEvent',eventId:String(eventId),payments,note:'本場一鍵結帳，寄存金優先，其餘現金收款'});
    actionMsg('本場 '+payments.length+' 位玩家已結帳，寄存抵扣 '+cash(wallet)+'，現金收款 '+cash(total-wallet));
+  }catch(err){setStatus(err.message||String(err),true);}
+ }
+ async function writeOffEvent(eventId){
+  if(busy)return;
+  try{
+   ensure();
+   const rows=pending().filter(row=>String(row.e.id)===String(eventId));
+   if(!rows.length)return actionMsg('此場帳目已結清');
+   const payments=rows.map(row=>({
+    memberId:String(row.p.memberId),
+    expectedRevision:ledger(row.p.memberId).revision,
+    expectedDue:row.due,
+    expectedWalletUsed:0
+   }));
+   const total=payments.reduce((sum,row)=>sum+row.expectedDue,0);
+   const e=rows[0].e;
+   if(!confirm(businessDateForEvent(e)+'｜'+eventDisplayName_(e)+'\n確認銷帳 '+rows.length+' 人，合計 '+cash(total)+'？\n現金收款與寄存餘額維持原值。'))return;
+   await run({kind:'writeOffEvent',eventId:String(eventId),payments,note:'本場一鍵銷帳'});
+   actionMsg('本場已銷帳 '+rows.length+' 人，合計 '+cash(total));
   }catch(err){setStatus(err.message||String(err),true);}
  }
  async function removeAccount(unused,id){
@@ -379,7 +398,7 @@
    return;
   }
  },250);}
- window.PP={openRebuy,rebuyPreview,confirmRebuy,closeRebuy,removePlayer,confirmRemoval,closeRemoval,registrationPreview,confirmRegistration,cancelRegistration,open,clearAll,settleEvent,removeAccount,undo,correct,submit,methodChanged,nameCell,amountCell,rebuyCell,renderPage,refresh,pending,info,renderPending,
+ window.PP={openRebuy,rebuyPreview,confirmRebuy,closeRebuy,removePlayer,confirmRemoval,closeRemoval,registrationPreview,confirmRegistration,cancelRegistration,open,clearAll,settleEvent,writeOffEvent,removeAccount,undo,correct,submit,methodChanged,nameCell,amountCell,rebuyCell,renderPage,refresh,pending,info,renderPending,
   retryPending:async()=>{if(!uncertain||busy)return;const command=uncertain.command;try{const result=await run(command);if(result&&command.kind==='rebuy'&&rebuy?.eventId===command.eventId&&rebuy?.memberId===command.memberId){rebuy=null;el('ppRebuyDialog')?.close();actionMsg('已確認重買儲存結果，未重複加組或收款');}}catch(err){setStatus(err.message,true);}},
   increment:(e,id)=>openRebuy(e,id),
   openMember:()=>{const id=actResolveMember_('ppMember');if(!members().some(m=>String(m.id)===String(id)))return actionMsg('請選擇會員',true);open('',id);}
