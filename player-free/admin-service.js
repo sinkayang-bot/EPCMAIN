@@ -25,5 +25,17 @@ export async function sparkAdmin(config,connectSdk=sdk,lookupMemberSource=lookup
   });return {ok:true};
  }
  async function syncHistory(memberId,readEvents){const {syncMemberHistory}=await import('./history-sync.js?v=7');return syncMemberHistory({fs,db,allowed},memberId,readEvents)}
- return {auth,au,fs,db,allowed,call,lookupMember,syncHistory};
+ async function listAccounts(){
+  await allowed();
+  const [profiles,requests]=await Promise.all([
+   fs.getDocsFromServer(fs.collection(db,'epc_player_profiles')),
+   fs.getDocsFromServer(fs.query(fs.collection(db,'epc_player_binding_requests'),fs.where('expiresAt','>',fs.Timestamp.now())))
+  ]);
+  const existing=new Set(profiles.docs.map(doc=>doc.id));
+  return {
+   accounts:profiles.docs.map(doc=>{const row=doc.data();return {memberId:row.memberId,nickname:row.nickname,active:row.active===true};}),
+   pending:requests.docs.filter(doc=>!existing.has(doc.id)&&doc.data().consumed===false).map(doc=>{const row=doc.data();return {code:row.code,expiresAt:row.expiresAt.toMillis()};})
+  };
+ }
+ return {auth,au,fs,db,allowed,call,lookupMember,syncHistory,listAccounts};
 }
