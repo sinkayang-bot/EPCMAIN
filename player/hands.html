@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101210">
+<title>手牌紀錄｜EPC 玩家俱樂部</title>
+<link rel="stylesheet" href="style.css?v=8">
+<style>
+.hand-form{display:grid;gap:14px;margin-top:20px}.hand-form fieldset{border:1px solid var(--line);border-radius:12px;padding:14px;margin:0;min-width:0}.hand-form legend{color:var(--gold);padding:0 6px}.hand-form label{display:grid;gap:5px;margin:9px 0}.hand-form :is(input,textarea,select){width:100%;background:#101210;color:var(--text);border:1px solid var(--line);padding:8px;border-radius:8px;font:inherit}.hand-form textarea{min-height:72px;resize:vertical}.hand-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.hand-list{display:grid;gap:8px;padding:0;list-style:none}.hand-list li{display:flex;gap:10px;justify-content:space-between;align-items:center}.hand-list button{background:transparent;color:var(--gold);border:0;padding:8px}.hand-review{white-space:pre-line}
+</style>
+</head>
+<body>
+<header class="top"><img src="../assets/epc-brand.png?v=56" alt="EPC"><a id="back" href="./">返回玩家俱樂部</a></header>
+<main>
+<h1>手牌紀錄</h1>
+<p class="muted">記錄現場手牌，賽後回顧決策。紀錄存在這個瀏覽器。</p>
+<form id="hand" class="card hand-form">
+<fieldset><legend>開局資訊</legend>
+<label>手牌名稱<input name="title" maxlength="80" placeholder="例如：EPC 3400，按鈕位 AQ"></label>
+<div class="hand-grid">
+<label>位置<select name="position" required><option value="">選擇位置</option><option>UTG</option><option>UTG+1</option><option>UTG+2</option><option>LJ</option><option>HJ</option><option>CO</option><option>BTN</option><option>SB</option><option>BB</option></select></label>
+<label>我的起始籌碼<input name="stack" type="number" min="1" max="100000000" required></label>
+<label>對手有效籌碼<input name="opponentStack" type="number" min="1" max="100000000"></label>
+<label>大盲<input name="blind" type="number" min="1" max="100000000" required></label>
+<label>桌上人數<input name="seats" type="number" min="2" max="10"></label>
+</div>
+<div id="hole" class="hand-grid"></div>
+</fieldset>
+<div id="streets" class="hand-form"></div>
+<fieldset><legend>結果與回顧</legend>
+<label>結果<textarea name="result" maxlength="2000" placeholder="例如：對手河牌跟注並攤出 A♣ J♣，我贏下底池"></textarea></label>
+<div class="hand-grid">
+<label>決策街道<select name="decision"><option>翻前</option><option>翻牌</option><option>轉牌</option><option>河牌</option></select></label>
+<label>跟注前底池（含對手下注）<input name="pot" type="number" min="1" max="100000000"></label>
+<label>需跟注金額<input name="call" type="number" min="1" max="100000000"></label>
+</div>
+</fieldset>
+<button class="full-button" type="submit">儲存手牌</button>
+<button class="full-button secondary" id="review" type="button">計算有效籌碼與底池賠率</button>
+<button class="text-button" id="clear" type="button">新增一手</button>
+<p id="status" role="status" class="hand-review"></p>
+</form>
+<section><div class="section-head"><h2>已儲存手牌</h2></div><ul id="records" class="hand-list"></ul></section>
+</main>
+<script type="module" src="hands.js"></script>
+</body>
+</html>
