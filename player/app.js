@@ -4,7 +4,6 @@ import {playerConfig} from './config.js?v=5';
 import {connect} from './service.js?v=player-history1';
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),demo=new URLSearchParams(location.search).get('demo')==='1';
 let page='home',data=demo?demoData():{profile:null,live:[],history:[],coupons:[],points:[],activities:[]},user=null,service=null,error='',busy=false;
-document.querySelector('.hand-nav').href='hands.html'+(demo?'?demo=1':playerConfig.enabled?'?trial=1':'');
 function monthlyActivities(rows){const {from,to}=monthRange();return (rows||[]).filter(a=>(!a.from||a.from<=to)&&(!a.to||a.to>=from))}
 let selectedActivity='';let range=monthRange(),lastSync=Date.now();const name=()=>data.profile?.nickname||'EPC 玩家',linked=()=>!!data.profile;
 const head=(eyebrow,title,sub='')=>`<div class="eyebrow">${eyebrow}</div><h1>${title}</h1>${sub?'<div class="muted">'+sub+'</div>':''}`;
